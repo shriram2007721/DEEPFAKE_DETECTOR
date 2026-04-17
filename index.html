@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DeepGuard — AI Deepfake Detection</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* ─── Design Tokens ─────────────────────────────── */
+    :root {
+      --bg:        #060d17;
+      --surface:   #0b1626;
+      --card:      #0f1e33;
+      --border:    rgba(99,179,237,0.13);
+      --accent:    #63b3ed;
+      --accent2:   #4299e1;
+      --real:      #38d9a9;
+      --fake:      #f56565;
+      --warn:      #f6ad55;
+      --text:      #e2e8f0;
+      --muted:     #718096;
+      --dim:       #2d3748;
+      --glow-r:    rgba(56,217,169,0.22);
+      --glow-f:    rgba(245,101,101,0.22);
+      --glow-a:    rgba(99,179,237,0.20);
+      --font-head: 'Syne', sans-serif;
+      --font-body: 'DM Sans', sans-serif;
+      --font-mono: 'DM Mono', monospace;
+    }
+
+    /* ─── Reset ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--font-body);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* ─── Animated background grid ──────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(99,179,237,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,179,237,.04) 1px, transparent 1px);
+      background-size: 44px 44px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── Layout ─────────────────────────────────────── */
+    .page { position: relative; z-index: 1; padding: 0 1rem 4rem; }
+
+    /* ─── Header ─────────────────────────────────────── */
+    header {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 2.2rem 0 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      animation: fadeDown .5s ease both;
+    }
+    .brand { display: flex; align-items: center; gap: .85rem; }
+    .brand-icon {
+      width: 44px; height: 44px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+      box-shadow: 0 0 24px var(--glow-a);
+    }
+    .brand-name {
+      font-family: var(--font-head);
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -.04em;
+      background: linear-gradient(135deg,#fff,var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .brand-tag {
+      font-family: var(--font-mono);
+      font-size: .68rem;
+      color: var(--muted);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    .mode-badge {
+      font-family: var(--font-mono);
+      font-size: .7rem;
+      color: var(--warn);
+      background: rgba(246,173,85,.10);
+      border: 1px solid rgba(246,173,85,.3);
+      border-radius: 20px;
+      padding: .3rem .8rem;
+    }
+
+    /* ─── Main Grid ──────────────────────────────────── */
+    .main {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.2rem;
+    }
+    @media(max-width:820px){ .main { grid-template-columns: 1fr; } }
+
+    /* ─── Cards ──────────────────────────────────────── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      animation: fadeUp .5s ease both;
+    }
+    .card-title {
+      font-family: var(--font-mono);
+      font-size: .68rem;
+      font-weight: 500;
+      color: var(--muted);
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+      margin-bottom: 1.1rem;
+    }
+    .card-title::before {
+      content: '';
+      display: inline-block;
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    /* ─── Upload Zone ────────────────────────────────── */
+    #drop-zone {
+      border: 2px dashed rgba(99,179,237,.25);
+      border-radius: 14px;
+      padding: 2.8rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      position: relative;
+      margin-bottom: 1rem;
+    }
+    #drop-zone.dragover,
+    #drop-zone:hover {
+      border-color: var(--accent);
+      background: rgba(99,179,237,.04);
+    }
+    #drop-zone input[type=file] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+    .drop-icon  { font-size: 2.6rem; margin-bottom: .6rem; }
+    .drop-label { font-size: .95rem; color: var(--accent); font-weight: 500; font-family: var(--font-head); }
+    .drop-sub   { font-size: .78rem; color: var(--muted); margin-top: .3rem; }
+
+    /* ─── Preview ────────────────────────────────────── */
+    #preview-wrap { display: none; margin-bottom: 1rem; }
+    #preview-img  {
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    #file-meta {
+      font-family: var(--font-mono);
+      font-size: .72rem;
+      color: var(--muted);
+      margin-top: .4rem;
+    }
+
+    /* ─── Analyse Button ─────────────────────────────── */
+    #analyse-btn {
+      width: 100%;
+      padding: 13px;
+      font-family: var(--font-head);
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #06111f;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: opacity .2s, box-shadow .2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .6rem;
+    }
+    #analyse-btn:hover   { opacity: .9; box-shadow: 0 0 28px var(--glow-a); }
+    #analyse-btn:disabled{ opacity: .45; cursor: not-allowed; }
+
+    /* ─── Spinner ────────────────────────────────────── */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(6,17,31,.5);
+      border-top-color: #06111f;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      display: none;
+    }
+
+    /* ─── Results Panel ──────────────────────────────── */
+    #results { display: none; animation: fadeUp .4s ease both; }
+
+    /* ─── Verdict Banner ─────────────────────────────── */
+    .verdict {
+      border-radius: 14px;
+      padding: 1.4rem 1.6rem;
+      display: flex;
+      align-items: center;
+      gap: 1.2rem;
+      margin-bottom: 1.2rem;
+      border: 1px solid;
+    }
+    .verdict.REAL {
+      background: rgba(56,217,169,.07);
+      border-color: rgba(56,217,169,.28);
+    }
+    .verdict.FAKE {
+      background: rgba(245,101,101,.07);
+      border-color: rgba(245,101,101,.28);
+    }
+    .verdict-emoji { font-size: 2.4rem; }
+    .verdict-label {
+      font-family: var(--font-head);
+      font-size: 2.1rem;
+      font-weight: 800;
+      letter-spacing: -.04em;
+    }
+    .verdict.REAL .verdict-label { color: var(--real); }
+    .verdict.FAKE .verdict-label { color: var(--fake); }
+    .verdict-sub  { font-size: .82rem; color: var(--muted); margin-top: .1rem; }
+    .verdict-conf {
+      margin-left: auto;
+      text-align: right;
+    }
+    .verdict-conf-label {
+      font-family: var(--font-mono);
+      font-size: .65rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .1em;
+    }
+    .verdict-conf-val {
+      font-family: var(--font-mono);
+      font-size: 2rem;
+      font-weight: 700;
+    }
+    .verdict.REAL .verdict-conf-val { color: var(--real); }
+    .verdict.FAKE .verdict-conf-val { color: var(--fake); }
+
+    /* ─── Grid inside results ────────────────────────── */
+    .r-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    @media(max-width:560px){ .r-grid { grid-template-columns: 1fr; } }
+    .r-full { grid-column: 1 / -1; }
+
+    /* ─── Panel ──────────────────────────────────────── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.1rem 1.2rem;
+    }
+    .panel-label {
+      font-family: var(--font-mono);
+      font-size: .65rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .13em;
+      margin-bottom: .8rem;
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+    }
+    .panel-label::before {
+      content: '';
+      display: inline-block;
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    /* ─── Progress Bars ──────────────────────────────── */
+    .bar-row   { margin-bottom: .85rem; }
+    .bar-head  {
+      display: flex;
+      justify-content: space-between;
+      font-size: .78rem;
+      margin-bottom: .35rem;
+    }
+    .bar-val { font-family: var(--font-mono); font-weight: 500; }
+    .bar-track {
+      height: 10px;
+      background: rgba(255,255,255,.06);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 6px; transition: width 1s cubic-bezier(.4,0,.2,1); }
+    .bar-real  { background: linear-gradient(90deg, var(--real), #10b981); }
+    .bar-fake  { background: linear-gradient(90deg, var(--fake), #e53e3e); }
+    .bar-blue  { background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+
+    /* ─── Spectrum bar ───────────────────────────────── */
+    .spectrum-wrap {
+      position: relative;
+      height: 14px;
+      background: linear-gradient(90deg, var(--real), var(--warn), var(--fake));
+      border-radius: 8px;
+      margin-top: .5rem;
+    }
+    .spectrum-thumb {
+      position: absolute;
+      top: -4px;
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid var(--bg);
+      box-shadow: 0 0 0 2px var(--accent);
+      transform: translateX(-50%);
+      transition: left 1s cubic-bezier(.4,0,.2,1);
+    }
+    .spectrum-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: .66rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      margin-top: .5rem;
+    }
+
+    /* ─── Chart containers ───────────────────────────── */
+    .chart-wrap { position: relative; height: 180px; }
+
+    /* ─── Consistency value ──────────────────────────── */
+    .big-num {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 2.4rem;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1;
+      margin: .5rem 0 .3rem;
+    }
+    .big-sub { text-align: center; font-size: .76rem; color: var(--muted); }
+
+    /* ─── Threshold table ────────────────────────────── */
+    .thresh-table { width: 100%; border-collapse: collapse; }
+    .thresh-table th, .thresh-table td {
+      padding: .45rem .65rem;
+      font-size: .77rem;
+      text-align: left;
+      border-bottom: 1px solid rgba(255,255,255,.04);
+    }
+    .thresh-table th { color: var(--muted); font-family: var(--font-mono); font-weight: 400; }
+    .badge {
+      display: inline-block;
+      padding: .15rem .65rem;
+      border-radius: 20px;
+      font-size: .7rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+    .badge-real { background: rgba(56,217,169,.15); color: var(--real); }
+    .badge-fake { background: rgba(245,101,101,.15); color: var(--fake); }
+
+    /* ─── Quality grid ───────────────────────────────── */
+    .quality-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .55rem;
+    }
+    .quality-item {
+      background: rgba(255,255,255,.03);
+      border-radius: 8px;
+      padding: .55rem .7rem;
+    }
+    .quality-k { font-size: .66rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    .quality-v { font-family: var(--font-mono); font-size: .95rem; font-weight: 600; margin-top: .15rem; }
+    .quality-v.high   { color: var(--real); }
+    .quality-v.medium { color: var(--warn); }
+    .quality-v.low    { color: var(--fake); }
+
+    /* ─── Grad-CAM ───────────────────────────────────── */
+    #gradcam-img {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .gradcam-note {
+      font-size: .72rem;
+      color: var(--muted);
+      margin-top: .5rem;
+      font-family: var(--font-mono);
+    }
+
+    /* ─── Result image ───────────────────────────────── */
+    #result-image {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    /* ─── Timestamp ──────────────────────────────────── */
+    .timestamp {
+      font-family: var(--font-mono);
+      font-size: .7rem;
+      color: var(--muted);
+      text-align: right;
+      margin-top: .6rem;
+    }
+
+    /* ─── History Panel ──────────────────────────────── */
+    #history-section {
+      max-width: 1100px;
+      margin: 1.5rem auto 0;
+      animation: fadeUp .5s .15s ease both;
+    }
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: .8rem;
+      margin-top: .8rem;
+    }
+    .hist-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color .2s;
+    }
+    .hist-item:hover { border-color: var(--accent); }
+    .hist-img { width: 100%; height: 100px; object-fit: cover; display: block; }
+    .hist-meta { padding: .55rem .7rem; }
+    .hist-result {
+      font-family: var(--font-head);
+      font-size: .85rem;
+      font-weight: 700;
+    }
+    .hist-result.REAL { color: var(--real); }
+    .hist-result.FAKE { color: var(--fake); }
+    .hist-time { font-size: .68rem; color: var(--muted); font-family: var(--font-mono); margin-top: .15rem; }
+    .clear-btn {
+      font-family: var(--font-mono);
+      font-size: .72rem;
+      color: var(--fake);
+      background: none;
+      border: 1px solid rgba(245,101,101,.3);
+      border-radius: 6px;
+      padding: .3rem .7rem;
+      cursor: pointer;
+      transition: background .2s;
+    }
+    .clear-btn:hover { background: rgba(245,101,101,.08); }
+
+    /* ─── Error Toast ────────────────────────────────── */
+    #toast {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%) translateY(60px);
+      background: #1a0a0a;
+      border: 1px solid rgba(245,101,101,.4);
+      color: var(--fake);
+      padding: .7rem 1.4rem;
+      border-radius: 10px;
+      font-size: .84rem;
+      transition: transform .3s;
+      z-index: 999;
+      white-space: nowrap;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* ─── Footer ─────────────────────────────────────── */
+    footer {
+      max-width: 1100px;
+      margin: 2.5rem auto 0;
+      text-align: center;
+      font-size: .72rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      line-height: 2;
+    }
+
+    /* ─── Animations ─────────────────────────────────── */
+    @keyframes fadeDown { from{opacity:0;transform:translateY(-10px)} to{opacity:1;transform:none} }
+    @keyframes fadeUp   { from{opacity:0;transform:translateY(12px)}  to{opacity:1;transform:none} }
+    @keyframes spin     { to{transform:rotate(360deg)} }
+    @keyframes pulse    {
+      0%,100% { box-shadow: 0 0 0 0 rgba(56,217,169,.5); }
+      50%      { box-shadow: 0 0 0 8px rgba(56,217,169,0); }
+    }
+    .pulse { animation: pulse 1.6s infinite; }
+  </style>
+</head>
+
+<body>
+<div class="page">
+
+  <!-- ── Header ──────────────────────────────────────── -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🔬</div>
+      <div>
+        <div class="brand-name">DeepGuard</div>
+        <div class="brand-tag">Forensic AI · Deepfake Analysis</div>
+      </div>
+    </div>
+    <span class="mode-badge" id="mode-badge">MobileNetV2</span>
+  </header>
+
+  <!-- ── Main Two-Column Grid ────────────────────────── -->
+  <div class="main">
+
+    <!-- LEFT: Upload + controls ─────────────────────── -->
+    <div style="animation-delay:.05s">
+      <div class="card">
+        <div class="card-title">Upload Image</div>
+
+        <!-- Drop zone -->
+        <div id="drop-zone">
+          <input type="file" id="file-input" accept="image/*" aria-label="Upload image">
+          <div class="drop-icon">📷</div>
+          <div class="drop-label">Click or Drag &amp; Drop</div>
+          <div class="drop-sub">JPG · PNG · WEBP · BMP · max 10 MB</div>
+        </div>
+
+        <!-- Preview -->
+        <div id="preview-wrap">
+          <img id="preview-img" src="" alt="Preview">
+          <div id="file-meta"></div>
+        </div>
+
+        <!-- Analyse button -->
+        <button id="analyse-btn" disabled>
+          <div class="spinner" id="spinner"></div>
+          <span id="btn-text">Select an Image First</span>
+        </button>
+      </div>
+
+      <!-- Right‐col in single column view: analysis goes here -->
+      <div id="results" style="margin-top:1.2rem">
+
+        <!-- Verdict banner -->
+        <div class="verdict" id="verdict-banner">
+          <div class="verdict-emoji" id="verdict-emoji"></div>
+          <div>
+            <div class="verdict-label" id="verdict-label"></div>
+            <div class="verdict-sub"   id="verdict-sub"></div>
+          </div>
+          <div class="verdict-conf">
+            <div class="verdict-conf-label">CONFIDENCE</div>
+            <div class="verdict-conf-val" id="verdict-conf-val"></div>
+          </div>
+        </div>
+
+        <!-- Confidence bars -->
+        <div class="panel" style="margin-bottom:1rem">
+          <div class="panel-label">Probability Distribution</div>
+          <div class="bar-row">
+            <div class="bar-head">
+              <span>Real Probability</span>
+              <span class="bar-val" id="real-pct">—</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill bar-real" id="real-bar" style="width:0%"></div></div>
+          </div>
+          <div class="bar-row" style="margin-bottom:1.2rem">
+            <div class="bar-head">
+              <span>Fake Probability</span>
+              <span class="bar-val" id="fake-pct">—</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill bar-fake" id="fake-bar" style="width:0%"></div></div>
+          </div>
+          <!-- Spectrum -->
+          <div style="font-size:.72rem;color:var(--muted);margin-bottom:.4rem">Confidence Spectrum</div>
+          <div class="spectrum-wrap">
+            <div class="spectrum-thumb" id="spectrum-thumb" style="left:50%"></div>
+          </div>
+          <div class="spectrum-labels"><span>← REAL</span><span>FAKE →</span></div>
+        </div>
+
+        <!-- Timestamp -->
+        <div class="timestamp" id="ts"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Charts + deep analysis ──────────────── -->
+    <div style="animation-delay:.1s">
+      <div id="charts-wrap" style="display:none">
+
+        <div class="r-grid">
+
+          <!-- Bar chart -->
+          <div class="panel">
+            <div class="panel-label">Confidence Chart</div>
+            <div class="chart-wrap">
+              <canvas id="confChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Line chart (timeline) -->
+          <div class="panel">
+            <div class="panel-label">Stability Timeline</div>
+            <div class="chart-wrap">
+              <canvas id="timelineChart"></canvas>
+            </div>
+          </div>
+
+          <!-- Model consistency -->
+          <div class="panel" style="display:flex;flex-direction:column;justify-content:center">
+            <div class="panel-label">Model Consistency</div>
+            <div class="big-num" id="consist-val">—</div>
+            <div class="big-sub" id="consist-sub">Stability across 5 runs</div>
+            <div class="bar-track" style="margin-top:.7rem">
+              <div class="bar-fill bar-blue" id="consist-bar" style="width:0%"></div>
+            </div>
+          </div>
+
+          <!-- Image quality -->
+          <div class="panel">
+            <div class="panel-label">Image Quality</div>
+            <div class="quality-grid" id="quality-grid"></div>
+          </div>
+
+          <!-- Threshold table -->
+          <div class="panel r-full">
+            <div class="panel-label">Threshold Sensitivity</div>
+            <table class="thresh-table">
+              <thead>
+                <tr>
+                  <th>Threshold</th>
+                  <th>Decision</th>
+                  <th>Margin to Threshold</th>
+                </tr>
+              </thead>
+              <tbody id="thresh-body"></tbody>
+            </table>
+          </div>
+
+          <!-- Grad-CAM -->
+          <div class="panel r-full" id="gradcam-panel" style="display:none">
+            <div class="panel-label">Grad-CAM Saliency Map</div>
+            <img id="gradcam-img" src="" alt="Grad-CAM">
+            <div class="gradcam-note">
+              Highlighted regions influenced the FAKE / REAL decision most.
+            </div>
+          </div>
+
+          <!-- Uploaded image -->
+          <div class="panel r-full">
+            <div class="panel-label">Analysed Image</div>
+            <img id="result-image" src="" alt="Uploaded">
+          </div>
+
+        </div><!-- /r-grid -->
+      </div><!-- /charts-wrap -->
+    </div>
+
+  </div><!-- /main -->
+
+  <!-- ── Prediction History ─────────────────────────── -->
+  {% if history %}
+  <section id="history-section">
+    <div class="card">
+      <div class="card-title" style="justify-content:space-between">
+        <span>Recent Predictions</span>
+        <button class="clear-btn" onclick="clearHistory()">Clear</button>
+      </div>
+      <div class="history-grid" id="history-grid">
+        {% for h in history %}
+        <div class="hist-item">
+          <img class="hist-img" src="{{ h.image_url }}" alt="{{ h.result }}"
+               onerror="this.src='data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'160\' height=\'100\'><rect fill=\'%230f1e33\'/></svg>'">
+          <div class="hist-meta">
+            <div class="hist-result {{ h.result }}">{{ h.result }}</div>
+            <div class="hist-time">{{ h.timestamp }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  <!-- ── Footer ─────────────────────────────────────── -->
+  <footer>
+    DeepGuard v2 &nbsp;·&nbsp; MobileNetV2 Transfer Learning &nbsp;·&nbsp; Research Prototype<br>
+    Results are probabilistic and should not be the sole verification method.
+  </footer>
+
+</div><!-- /page -->
+
+<!-- ── Error Toast ──────────────────────────────────── -->
+<div id="toast">⚠ Error occurred.</div>
+
+
+<!-- ════════════════════════════════════════════════════
+     JavaScript
+═════════════════════════════════════════════════════ -->
+<script>
+/* ── DOM refs ──────────────────────────────────────── */
+const dropZone   = document.getElementById('drop-zone');
+const fileInput  = document.getElementById('file-input');
+const prevWrap   = document.getElementById('preview-wrap');
+const prevImg    = document.getElementById('preview-img');
+const fileMeta   = document.getElementById('file-meta');
+const analyseBtn = document.getElementById('analyse-btn');
+const btnText    = document.getElementById('btn-text');
+const spinner    = document.getElementById('spinner');
+const toast      = document.getElementById('toast');
+const results    = document.getElementById('results');
+const chartsWrap = document.getElementById('charts-wrap');
+
+let confChartInst = null;
+let tlChartInst   = null;
+let currentFile   = null;
+
+/* ── Drag & Drop ───────────────────────────────────── */
+['dragenter','dragover'].forEach(e =>
+  dropZone.addEventListener(e, ev => { ev.preventDefault(); dropZone.classList.add('dragover'); })
+);
+['dragleave','drop'].forEach(e =>
+  dropZone.addEventListener(e, () => dropZone.classList.remove('dragover'))
+);
+dropZone.addEventListener('drop', ev => {
+  ev.preventDefault();
+  const f = ev.dataTransfer.files[0];
+  if (f) { fileInput.files = ev.dataTransfer.files; handleFile(f); }
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) handleFile(fileInput.files[0]);
+});
+
+/* ── File handler ──────────────────────────────────── */
+function handleFile(file) {
+  currentFile = file;
+  const url = URL.createObjectURL(file);
+  prevImg.src   = url;
+  fileMeta.textContent = `${file.name}  ·  ${(file.size/1024).toFixed(1)} KB`;
+  prevWrap.style.display = 'block';
+  analyseBtn.disabled = false;
+  btnText.textContent = 'Analyse Image';
+}
+
+/* ── Analyse button ────────────────────────────────── */
+analyseBtn.addEventListener('click', async () => {
+  if (!currentFile) return showToast('Please select an image first.');
+  setLoading(true);
+
+  try {
+    const fd = new FormData();
+    fd.append('file', currentFile);
+
+    const res = await fetch('/predict', { method: 'POST', body: fd });
+    const data = await res.json();
+
+    if (!res.ok) throw new Error(data.error || 'Server error');
+    renderResults(data);
+  } catch (err) {
+    showToast(err.message || 'Analysis failed. Please try again.');
+  } finally {
+    setLoading(false);
+  }
+});
+
+/* ── Render all results ────────────────────────────── */
+function renderResults(d) {
+  const isReal = d.result === 'REAL';
+  const conf   = isReal ? d.real_conf : d.fake_conf;
+
+  /* Verdict */
+  const banner = document.getElementById('verdict-banner');
+  banner.className = 'verdict ' + d.result;
+  document.getElementById('verdict-emoji').textContent  = isReal ? '✅' : '🚨';
+  document.getElementById('verdict-label').textContent  = d.result;
+  document.getElementById('verdict-sub').textContent    =
+    isReal ? 'Image appears to be authentic.' : 'Manipulation artifacts detected.';
+  const confEl = document.getElementById('verdict-conf-val');
+  confEl.textContent = conf.toFixed(1) + '%';
+  confEl.style.color = isReal ? 'var(--real)' : 'var(--fake)';
+
+  /* Bars (animated) */
+  setTimeout(() => {
+    document.getElementById('real-pct').textContent  = d.real_conf.toFixed(1) + '%';
+    document.getElementById('fake-pct').textContent  = d.fake_conf.toFixed(1) + '%';
+    document.getElementById('real-bar').style.width  = d.real_conf + '%';
+    document.getElementById('fake-bar').style.width  = d.fake_conf + '%';
+    document.getElementById('spectrum-thumb').style.left = d.confidence_pos + '%';
+  }, 80);
+
+  document.getElementById('ts').textContent = d.timestamp;
+
+  results.style.display    = 'block';
+  chartsWrap.style.display = 'block';
+
+  /* ── Charts ─────────────────────────────────────── */
+  buildConfChart(d.real_conf, d.fake_conf);
+  buildTimelineChart(d.timeline);
+
+  /* Consistency */
+  const cons = parseFloat(d.consistency) || 0;
+  document.getElementById('consist-val').textContent = cons.toFixed(1) + '%';
+  setTimeout(() => {
+    document.getElementById('consist-bar').style.width = cons + '%';
+  }, 80);
+  document.getElementById('consist-sub').textContent =
+    cons >= 85 ? 'High — prediction is reliable.' :
+    cons >= 60 ? 'Moderate — minor variation.' : 'Low — borderline image.';
+
+  /* Quality */
+  const q = d.quality || {};
+  const qg = document.getElementById('quality-grid');
+  const qClass = q.grade === 'High' ? 'high' : q.grade === 'Medium' ? 'medium' : 'low';
+  qg.innerHTML = `
+    <div class="quality-item">
+      <div class="quality-k">Quality Score</div>
+      <div class="quality-v ${qClass}">${(q.quality||0).toFixed(0)}%</div>
+    </div>
+    <div class="quality-item">
+      <div class="quality-k">Grade</div>
+      <div class="quality-v ${qClass}">${q.grade || 'N/A'}</div>
+    </div>
+    <div class="quality-item">
+      <div class="quality-k">Brightness</div>
+      <div class="quality-v">${(q.brightness||0).toFixed(0)}</div>
+    </div>
+    <div class="quality-item">
+      <div class="quality-k">Blur Index</div>
+      <div class="quality-v">${(q.blur||0).toFixed(0)}</div>
+    </div>
+  `;
+
+  /* Threshold table */
+  const tbody = document.getElementById('thresh-body');
+  tbody.innerHTML = '';
+  const thresh = d.threshold || {};
+  Object.entries(thresh).forEach(([t, res]) => {
+    const margin = Math.abs(d.fake_conf - parseFloat(t) * 100).toFixed(1);
+    const cls    = res === 'REAL' ? 'badge-real' : 'badge-fake';
+    tbody.innerHTML += `<tr>
+      <td style="font-family:var(--font-mono)">${t}</td>
+      <td><span class="badge ${cls}">${res}</span></td>
+      <td style="font-family:var(--font-mono);color:var(--muted)">${margin}%</td>
+    </tr>`;
+  });
+
+  /* Grad-CAM */
+  const gcPanel = document.getElementById('gradcam-panel');
+  const gcImg   = document.getElementById('gradcam-img');
+  if (d.gradcam_url) {
+    gcImg.src         = d.gradcam_url + '?t=' + Date.now();
+    gcPanel.style.display = 'block';
+  } else {
+    gcPanel.style.display = 'none';
+  }
+
+  /* Uploaded image */
+  document.getElementById('result-image').src = d.image_url;
+
+  /* Scroll into view */
+  results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  /* Update history inline */
+  refreshHistory();
+}
+
+/* ── Confidence Bar Chart ──────────────────────────── */
+function buildConfChart(real, fake) {
+  if (confChartInst) confChartInst.destroy();
+  confChartInst = new Chart(document.getElementById('confChart'), {
+    type: 'bar',
+    data: {
+      labels: ['REAL', 'FAKE'],
+      datasets: [{
+        data: [real, fake],
+        backgroundColor: ['rgba(56,217,169,.75)', 'rgba(245,101,101,.75)'],
+        borderColor:     ['#38d9a9', '#f56565'],
+        borderWidth: 1.5,
+        borderRadius: 7,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,.04)' }, ticks: { color: '#718096' } },
+        y: { min: 0, max: 100,
+          grid: { color: 'rgba(255,255,255,.04)' },
+          ticks: { color: '#718096', callback: v => v + '%' }
+        }
+      }
+    }
+  });
+}
+
+/* ── Stability Timeline Chart ──────────────────────── */
+function buildTimelineChart(tl) {
+  if (tlChartInst) tlChartInst.destroy();
+  const data = (tl || []).map(v => parseFloat((v * 100).toFixed(2)));
+  tlChartInst = new Chart(document.getElementById('timelineChart'), {
+    type: 'line',
+    data: {
+      labels: (tl || []).map((_, i) => 'Run ' + (i + 1)),
+      datasets: [{
+        label: 'Fake probability %',
+        data,
+        borderColor: '#63b3ed',
+        backgroundColor: 'rgba(99,179,237,.08)',
+        borderWidth: 2,
+        pointBackgroundColor: '#63b3ed',
+        pointRadius: 5,
+        fill: true,
+        tension: 0.38,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,.04)' }, ticks: { color: '#718096' } },
+        y: { min: 0, max: 100,
+          grid: { color: 'rgba(255,255,255,.04)' },
+          ticks: { color: '#718096', callback: v => v + '%' }
+        }
+      }
+    }
+  });
+}
+
+/* ── Refresh history (AJAX) ────────────────────────── */
+async function refreshHistory() {
+  try {
+    const res  = await fetch('/history');
+    const list = await res.json();
+    const grid = document.getElementById('history-grid');
+    if (!grid) {
+      // First time — reload the page header only if no history section exists
+      return;
+    }
+    grid.innerHTML = list.map(h => `
+      <div class="hist-item">
+        <img class="hist-img" src="${h.image_url}" alt="${h.result}"
+             onerror="this.src='data:image/svg+xml,<svg xmlns=\\'http://www.w3.org/2000/svg\\'><rect width=\\'160\\' height=\\'100\\' fill=\\'%230f1e33\\'/></svg>'">
+        <div class="hist-meta">
+          <div class="hist-result ${h.result}">${h.result}</div>
+          <div class="hist-time">${h.timestamp}</div>
+        </div>
+      </div>`).join('');
+    // Show history section if hidden
+    const sec = document.getElementById('history-section');
+    if (sec) sec.style.display = 'block';
+  } catch (_) {}
+}
+
+/* ── Clear History ─────────────────────────────────── */
+async function clearHistory() {
+  await fetch('/clear-history', { method: 'POST' });
+  const sec  = document.getElementById('history-section');
+  const grid = document.getElementById('history-grid');
+  if (grid) grid.innerHTML = '';
+  if (sec)  sec.style.display = 'none';
+}
+
+/* ── Loading state ─────────────────────────────────── */
+function setLoading(on) {
+  analyseBtn.disabled     = on;
+  spinner.style.display   = on ? 'block' : 'none';
+  btnText.textContent     = on ? 'Analysing…' : 'Analyse Image';
+}
+
+/* ── Toast ─────────────────────────────────────────── */
+function showToast(msg) {
+  toast.textContent = '⚠ ' + msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 3800);
+}
+
+/* ── Set mode badge from server (optional) ─────────── */
+// If simulation mode, update badge
+fetch('/history').then(() => {}).catch(() => {});
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+[
+  {
+    "filename": "1c2e9d1081.jpg",
+    "result": "FAKE",
+    "real_conf": 0.02,
+    "fake_conf": 99.98,
+    "timestamp": "17 Apr 2026, 12:30 PM",
+    "image_url": "/static/uploads/1c2e9d1081.jpg"
+  },
+  {
+    "filename": "56a05c7e21.jpg",
+    "result": "REAL",
+    "real_conf": 100.0,
+    "fake_conf": 0.0,
+    "timestamp": "17 Apr 2026, 12:30 PM",
+    "image_url": "/static/uploads/56a05c7e21.jpg"
+  },
+  {
+    "filename": "7eb524bb91.jpg",
+    "result": "REAL",
+    "real_conf": 99.74,
+    "fake_conf": 0.26,
+    "timestamp": "17 Apr 2026, 12:26 PM",
+    "image_url": "/static/uploads/7eb524bb91.jpg"
+  },
+  {
+    "filename": "cc9d600059.jpg",
+    "result": "FAKE",
+    "real_conf": 0.78,
+    "fake_conf": 99.22,
+    "timestamp": "17 Apr 2026, 12:24 PM",
+    "image_url": "/static/uploads/cc9d600059.jpg"
+  },
+  {
+    "filename": "46dfda8b9b.jpg",
+    "result": "FAKE",
+    "real_conf": 0.01,
+    "fake_conf": 99.99,
+    "timestamp": "17 Apr 2026, 12:23 PM",
+    "image_url": "/static/uploads/46dfda8b9b.jpg"
+  },
+  {
+    "filename": "0c9f74edd5.webp",
+    "result": "REAL",
+    "real_conf": 99.98,
+    "fake_conf": 0.02,
+    "timestamp": "17 Apr 2026, 12:22 PM",
+    "image_url": "/static/uploads/0c9f74edd5.webp"
+  },
+  {
+    "filename": "591f3c7e11.jpg",
+    "result": "REAL",
+    "real_conf": 99.61,
+    "fake_conf": 0.39,
+    "timestamp": "17 Apr 2026, 12:05 PM",
+    "image_url": "/static/uploads/591f3c7e11.jpg"
+  },
+  {
+    "filename": "bbef864c43.jpg",
+    "result": "FAKE",
+    "real_conf": 0.0,
+    "fake_conf": 100.0,
+    "timestamp": "17 Apr 2026, 12:05 PM",
+    "image_url": "/static/uploads/bbef864c43.jpg"
+  },
+  {
+    "filename": "52fb15bc59.jpg",
+    "result": "FAKE",
+    "real_conf": 0.0,
+    "fake_conf": 100.0,
+    "timestamp": "17 Apr 2026, 12:04 PM",
+    "image_url": "/static/uploads/52fb15bc59.jpg"
+  },
+  {
+    "filename": "bb73a534e9.jpg",
+    "result": "REAL",
+    "real_conf": 99.99,
+    "fake_conf": 0.01,
+    "timestamp": "17 Apr 2026, 12:04 PM",
+    "image_url": "/static/uploads/bb73a534e9.jpg"
+  },
+  {
+    "filename": "17b9e29e1c.jpg",
+    "result": "FAKE",
+    "real_conf": 30.27,
+    "fake_conf": 69.73,
+    "timestamp": "17 Apr 2026, 12:03 PM",
+    "image_url": "/static/uploads/17b9e29e1c.jpg"
+  },
+  {
+    "filename": "00b29c95d1.jpg",
+    "result": "REAL",
+    "real_conf": 93.06,
+    "fake_conf": 6.94,
+    "timestamp": "17 Apr 2026, 12:03 PM",
+    "image_url": "/static/uploads/00b29c95d1.jpg"
+  },
+  {
+    "filename": "f0ee02a3fb.jpg",
+    "result": "FAKE",
+    "real_conf": 0.0,
+    "fake_conf": 100.0,
+    "timestamp": "17 Apr 2026, 12:02 PM",
+    "image_url": "/static/uploads/f0ee02a3fb.jpg"
+  }
+]
